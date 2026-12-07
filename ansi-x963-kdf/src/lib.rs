@@ -81,19 +81,17 @@ where
     }
 
     let mut digest = D::new();
+    let key_chunks = key.chunks_mut(D::OutputSize::USIZE);
 
     // 3. Initiate a 4 octet, big-endian octet string Counter as 00000001
-    let mut counter: u32 = 1;
-
     // 4. For i = 1 to keydatalen/hashlen,
-    for chunk in key.chunks_mut(D::OutputSize::USIZE) {
-        // 4.1 Compute Ki = Hash(Z ‖ Counter ‖ [SharedInfo]) using the selected hash function
+    // 4.1 Compute Ki = Hash(Z ‖ Counter ‖ [SharedInfo]) using the selected hash function
+    // 4.2. Increment Counter
+    for (counter, chunk) in (1u32..).zip(key_chunks) {
         Digest::update(&mut digest, secret);
         Digest::update(&mut digest, counter.to_be_bytes());
         Digest::update(&mut digest, shared_info);
         chunk.copy_from_slice(&digest.finalize_reset()[..chunk.len()]);
-        // 4.2. Increment Counter
-        counter += 1;
     }
 
     Ok(())

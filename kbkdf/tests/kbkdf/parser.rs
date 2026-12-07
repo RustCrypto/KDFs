@@ -401,15 +401,12 @@ fn test_kbkdf<T: TestData>(test_data: T, prf: Prf, r_len: Rlen, use_counter: boo
 }
 
 fn next_line<'a>(mut data: impl Iterator<Item = &'a str>) -> Option<&'a str> {
-    Some(loop {
-        if let Some(l) = data.next() {
-            if !l.is_empty() {
-                break l;
-            }
-        } else {
-            return None;
+    loop {
+        let l = data.next()?;
+        if !l.is_empty() {
+            return Some(l);
         }
-    })
+    }
 }
 
 /// Parses NIST test vectors and test the KBKDF implementation against them.

@@ -72,14 +72,13 @@ where
     }
 
     let mut digest = D::new();
-    let mut counter: u32 = 1;
+    let key_chunks = key.chunks_mut(D::OutputSize::USIZE);
 
-    for chunk in key.chunks_mut(D::OutputSize::USIZE) {
+    for (counter, chunk) in (1u32..).zip(key_chunks) {
         Update::update(&mut digest, &counter.to_be_bytes());
         Update::update(&mut digest, secret);
         Update::update(&mut digest, other_info);
         chunk.copy_from_slice(&digest.finalize_reset()[..chunk.len()]);
-        counter += 1;
     }
 
     Ok(())
