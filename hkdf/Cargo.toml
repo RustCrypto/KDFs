@@ -16,12 +16,17 @@ hmac = "0.13"
 
 # optional dependencies
 kdf = { version = "0.1", optional = true }
+zeroize = { version = "1.7", optional = true, default-features = false }
+hybrid-array = { version = "0.4", optional = true, default-features = false, features = ["zeroize"] }
 
 [dev-dependencies]
 blobby = "0.4"
 hex-literal = "1"
 sha1 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
+
+[features]
+zeroize = ["dep:zeroize", "dep:hybrid-array", "hmac/zeroize"]
 
 [lints]
 workspace = true

@@ -21,6 +21,23 @@ pub use hmac_impl::HmacImpl;
 #[cfg(feature = "kdf")]
 pub use kdf::{self, Kdf};
 
+#[cfg(feature = "zeroize")]
+use zeroize::{Zeroize, Zeroizing};
+
+#[cfg(feature = "zeroize")]
+type Wiped<T> = Zeroizing<T>;
+
+#[cfg(not(feature = "zeroize"))]
+type Wiped<T> = T;
+
+#[cfg(feature = "zeroize")]
+fn wipe(buf: &mut [u8]) {
+    buf.zeroize();
+}
+
+#[cfg(not(feature = "zeroize"))]
+fn wipe(_: &mut [u8]) {}
+
 /// [`GenericHkdfExtract`] variant which uses [`Hmac`] for the underlying HMAC implementation.
 pub type HkdfExtract<H> = GenericHkdfExtract<Hmac<H>>;
 /// [`GenericHkdf`] variant which uses [`Hmac`] for the underlying HMAC implementation.
@@ -80,7 +97,8 @@ impl<H: HmacImpl> Kdf for GenericHkdfExtract<H> {
     fn derive_key(&self, secret: &[u8], info: &[u8], out: &mut [u8]) -> kdf::Result<()> {
         let mut extract = self.clone();
         extract.input_ikm(secret);
-        let (_, hkdf) = extract.finalize();
+        let (mut prk, hkdf) = extract.finalize();
+        wipe(&mut prk);
         hkdf.expand(info, out).map_err(|_| kdf::Error)
     }
 }
@@ -102,7 +120,8 @@ impl<H: HmacImpl> GenericHkdf<H> {
     /// common constructor.
     #[must_use]
     pub fn new(salt: Option<&[u8]>, ikm: &[u8]) -> Self {
-        let (_, hkdf) = Self::extract(salt, ikm);
+        let (mut prk, hkdf) = Self::extract(salt, ikm);
+        wipe(&mut prk);
         hkdf
     }
 
@@ -142,7 +161,7 @@ impl<H: HmacImpl> GenericHkdf<H> {
         info_components: &[&[u8]],
         okm: &mut [u8],
     ) -> Result<(), InvalidLength> {
-        let mut prev: Option<Output<H>> = None;
+        let mut prev = Wiped::<Output<H>>::default();
 
         let chunk_len = <H as OutputSizeUser>::OutputSize::USIZE;
         if okm.len() > chunk_len * 255 {
@@ -152,9 +171,9 @@ impl<H: HmacImpl> GenericHkdf<H> {
         for (block_n, block) in okm.chunks_mut(chunk_len).enumerate() {
             let mut hmac = self.hmac.clone();
 
-            if let Some(ref prev) = prev {
-                hmac.update(prev);
-            };
+            if block_n > 0 {
+                hmac.update(&prev);
+            }
 
             // Feed in the info components in sequence. This is equivalent to feeding in the
             // concatenation of all the info components
@@ -164,12 +183,10 @@ impl<H: HmacImpl> GenericHkdf<H> {
 
             hmac.update(&[u8::try_from(block_n).expect("should convert") + 1]);
 
-            let output = hmac.finalize();
+            hmac.finalize_into(&mut prev);
 
             let block_len = block.len();
-            block.copy_from_slice(&output[..block_len]);
-
-            prev = Some(output);
+            block.copy_from_slice(&prev[..block_len]);
         }
 
         Ok(())

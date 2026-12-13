@@ -16,6 +16,11 @@ pub trait HmacImpl: Clone + OutputSizeUser {
 
     /// Finalize the HMAC state and get generated tag.
     fn finalize(self) -> Output<Self>;
+
+    /// Finalize the HMAC state and write generated tag into `out`.
+    fn finalize_into(self, out: &mut Output<Self>) {
+        *out = self.finalize();
+    }
 }
 
 impl<H: EagerHash> HmacImpl for Hmac<H> {
@@ -32,6 +37,11 @@ impl<H: EagerHash> HmacImpl for Hmac<H> {
     #[inline(always)]
     fn finalize(self) -> Output<Self> {
         self.finalize_fixed()
+    }
+
+    #[inline(always)]
+    fn finalize_into(self, out: &mut Output<Self>) {
+        FixedOutput::finalize_into(self, out);
     }
 }
 
@@ -52,5 +62,10 @@ where
     #[inline(always)]
     fn finalize(self) -> Output<H> {
         self.finalize_fixed()
+    }
+
+    #[inline(always)]
+    fn finalize_into(self, out: &mut Output<H>) {
+        FixedOutput::finalize_into(self, out);
     }
 }

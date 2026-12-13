@@ -85,6 +85,12 @@ let expected = hex!("
 assert_eq!(okm, expected);
 ```
 
+## Zeroization
+
+The `zeroize` feature erases intermediate keys that HKDF discards.  The HMAC state in `Hkdf`
+is erased only if the hash crate also erases its state, e.g. with `sha2`'s `zeroize` feature.
+`SimpleHkdf` is not covered.
+
 ## License
 
 Licensed under either of:
