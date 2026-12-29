@@ -17,6 +17,10 @@ hmac = "0.13"
 
 # optional dependencies
 kdf = { version = "0.1", optional = true }
+zeroize = { version = "1.8", optional = true, default-features = false }
+
+[features]
+zeroize = ["dep:zeroize", "hmac/zeroize"]
 
 [dev-dependencies]
 blobby = "0.4"
